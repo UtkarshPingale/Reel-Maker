@@ -1,0 +1,395 @@
+{
+ "name": "ReelBot",
+ "nodes": [
+  {
+   "id": "Telegram-Trigger",
+   "name": "Telegram Trigger",
+   "type": "n8n-nodes-base.telegramTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "updates": [
+     "message"
+    ],
+    "additionalFields": {
+     "chatIds": "YOUR_CHAT_ID"
+    }
+   },
+   "credentials": {
+    "telegramApi": {
+     "id": "",
+     "name": "Telegram account"
+    }
+   },
+   "webhookId": "reelbot-tg"
+  },
+  {
+   "id": "To-Worker",
+   "name": "To Worker",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    220,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "http://127.0.0.1:5055/message",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "X-Key",
+       "value": "change-me"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({chat_id: $json.message.chat.id, text: $json.message.text || ''}) }}",
+    "options": {}
+   }
+  },
+  {
+   "id": "Reply",
+   "name": "Reply",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    440,
+    0
+   ],
+   "parameters": {
+    "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+    "text": "={{ $json.reply }}",
+    "additionalFields": {
+     "appendAttribution": false
+    }
+   },
+   "credentials": {
+    "telegramApi": {
+     "id": "",
+     "name": "Telegram account"
+    }
+   }
+  },
+  {
+   "id": "Is-Secret",
+   "name": "Is Secret",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    660,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "combinator": "and",
+     "conditions": [
+      {
+       "id": "c",
+       "leftValue": "={{ $('To Worker').item.json.delete }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ]
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "Delete-Cookie-Msg",
+   "name": "Delete Cookie Msg",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    880,
+    0
+   ],
+   "parameters": {
+    "operation": "deleteMessage",
+    "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+    "messageId": "={{ $('Telegram Trigger').item.json.message.message_id }}"
+   },
+   "credentials": {
+    "telegramApi": {
+     "id": "",
+     "name": "Telegram account"
+    }
+   }
+  },
+  {
+   "id": "Worker-Callback",
+   "name": "Worker Callback",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    300
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "reelbot-done",
+    "options": {}
+   },
+   "webhookId": "reelbot-done"
+  },
+  {
+   "id": "Key-OK",
+   "name": "Key OK",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    220,
+    300
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "combinator": "and",
+     "conditions": [
+      {
+       "id": "c",
+       "leftValue": "={{ $json.headers['x-key'] === 'change-me' }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ]
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "Has-Video",
+   "name": "Has Video",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    440,
+    300
+   ],
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "combinator": "and",
+     "conditions": [
+      {
+       "id": "c",
+       "leftValue": "={{ !!$('Worker Callback').item.json.body.video }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ]
+    },
+    "options": {}
+   }
+  },
+  {
+   "id": "Download-Video",
+   "name": "Download Video",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    660,
+    220
+   ],
+   "parameters": {
+    "url": "={{ 'http://127.0.0.1:5055' + $('Worker Callback').item.json.body.video }}",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "X-Key",
+       "value": "change-me"
+      }
+     ]
+    },
+    "options": {
+     "response": {
+      "response": {
+       "responseFormat": "file"
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "Send-Video",
+   "name": "Send Video",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    880,
+    220
+   ],
+   "parameters": {
+    "operation": "sendVideo",
+    "chatId": "={{ $('Worker Callback').item.json.body.chat_id }}",
+    "binaryData": true,
+    "binaryPropertyName": "data",
+    "additionalFields": {
+     "caption": "={{ $('Worker Callback').item.json.body.text }}"
+    }
+   },
+   "credentials": {
+    "telegramApi": {
+     "id": "",
+     "name": "Telegram account"
+    }
+   }
+  },
+  {
+   "id": "Send-Status",
+   "name": "Send Status",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    660,
+    420
+   ],
+   "parameters": {
+    "chatId": "={{ $json.body.chat_id }}",
+    "text": "={{ $json.body.text }}",
+    "additionalFields": {
+     "appendAttribution": false
+    }
+   },
+   "credentials": {
+    "telegramApi": {
+     "id": "",
+     "name": "Telegram account"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Telegram Trigger": {
+   "main": [
+    [
+     {
+      "node": "To Worker",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "To Worker": {
+   "main": [
+    [
+     {
+      "node": "Reply",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Reply": {
+   "main": [
+    [
+     {
+      "node": "Is Secret",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Is Secret": {
+   "main": [
+    [
+     {
+      "node": "Delete Cookie Msg",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Worker Callback": {
+   "main": [
+    [
+     {
+      "node": "Key OK",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Key OK": {
+   "main": [
+    [
+     {
+      "node": "Has Video",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Has Video": {
+   "main": [
+    [
+     {
+      "node": "Download Video",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Send Status",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Download Video": {
+   "main": [
+    [
+     {
+      "node": "Send Video",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataSuccessExecution": "none",
+  "saveDataErrorExecution": "none"
+ }
+}
