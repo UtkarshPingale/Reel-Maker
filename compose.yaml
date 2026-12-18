@@ -1,0 +1,21 @@
+services:
+  reel-maker:
+    build: .
+    container_name: reel-maker
+    restart: unless-stopped
+    ports:
+      - "5055:5055"
+    environment:
+      HOST: "0.0.0.0"
+      N8N_CALLBACK: "http://192.168.1.111:5678/webhook/reelbot-done"
+      WORKER_KEY: "change-me"
+      CHANNEL_NAME: "@ratetheroll"
+      VIDEO_TITLE: "Top 5 Funny Videos"
+      ORDER: "5,4,3,2,1"
+      CLIP_SEC: "8"
+      OLLAMA_URL: "http://host.docker.internal:11434"
+      OLLAMA_MODEL: "qwen2.5-coder:7b"
+      OLLAMA_VISION: "false"
+      # ANTHROPIC_API_KEY: ""
+    volumes:
+      - ./data:/app/data
